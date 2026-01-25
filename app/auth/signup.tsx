@@ -17,7 +17,7 @@ import {
 import { Cocobase } from "cocobase";
 
 const db = new Cocobase({
-  apiKey: "y0R46pb9VkccQ-y1FJRWnS0PoxfCtunhhY9bpts1",
+  apiKey: process.env.NEXT_PUBLIC_COCOBASE_API_KEY!,
 });
 
 export default function Signup() {
@@ -58,6 +58,30 @@ export default function Signup() {
       setLoading(false);
     }
   };
+
+ /* 🔐 UPDATED GOOGLE OAUTH LOGIC */
+  const handleGoogleVerify = async () => {
+    setError("");
+
+    const redirectUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URL;
+
+    if (!redirectUrl) {
+      setError("Google OAuth is not configured.");
+      return;
+    }
+
+    try {
+      const authUrl = await db.auth.getOAuthUrl("google", {
+        redirectUrl,
+        scopes: ["email", "profile"],
+      });
+
+      window.location.assign(authUrl);
+    } catch (err) {
+      console.error("Google OAuth error:", err);
+      setError("Failed to start Google sign-in.");
+    }
+  }
 
   return (
     <div className="relative min-h-screen w-full bg-[#050505] text-white flex flex-col overflow-x-hidden selection:bg-blue-500/30">
@@ -162,7 +186,7 @@ export default function Signup() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <SocialButton icon={GoogleIcon} label="Google" color="#4285F4" />
+                <SocialButton onClick={handleGoogleVerify} icon={GoogleIcon} label="Google" color="#4285F4" />
                 <SocialButton icon={AppleIcon} label="Apple" />
               </div>
             </div>
@@ -208,9 +232,9 @@ function InputField({ icon: Icon, ...props }: any) {
   );
 }
 
-function SocialButton({ icon: Icon, label, color }: any) {
+function SocialButton({ icon: Icon, label, color, onClick }: any) {
   return (
-    <button type="button" className="flex items-center justify-center gap-2 bg-white/[0.02] border border-zinc-800 py-3.5 rounded-2xl hover:bg-white/5 hover:border-white/20 transition-all active:scale-95 group">
+    <button onClick={onClick} type="button" className="flex items-center justify-center gap-2 bg-white/[0.02] border border-zinc-800 py-3.5 rounded-2xl hover:bg-white/5 hover:border-white/20 transition-all active:scale-95 group">
       <HugeiconsIcon icon={Icon} size={18} color={color || "white"} />
       <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors">{label}</span>
     </button>
