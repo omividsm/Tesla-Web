@@ -4,6 +4,7 @@ import Products from "./components/products";
 import Signup from './auth/signup';
 import Login from "./auth/login";
 import Admin from './pages/adminPanel';
+import Page from './cart/carts'
 
 
 export default function page(){
@@ -13,8 +14,9 @@ export default function page(){
     <HeroSection />
     <Products />   */}
     {/* <Login /> */}
-    <Signup />
+    {/* <Signup /> */}
     {/* <Admin /> */}
+    <Page />
     </>
   );
 }

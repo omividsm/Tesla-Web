@@ -68,7 +68,7 @@ export default function Navbar() {
           </button>
 
           {/* Cart with Badge */}
-          <Link href="/cart/pages" className="relative hover:bg-zinc-800 p-2 rounded-full transition">
+          <Link href="/carts" className="relative hover:bg-zinc-800 p-2 rounded-full transition">
             <HugeiconsIcon icon={ShoppingBag01Icon} {...iconStyle} />
             {cartCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[20px] h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center shadow-lg animate-pulse">
@@ -77,7 +77,7 @@ export default function Navbar() {
             )}
           </Link>
 
-          <Link href="/auth/signup">
+          <Link href="/signup">
             <button className="hidden md:block hover:bg-zinc-800 p-2 rounded-full transition" title="Account">
               <HugeiconsIcon icon={UserCircle02Icon} {...iconStyle} />
             </button>
