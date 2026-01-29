@@ -8,14 +8,23 @@ import {
   Delete01Icon,
   ArrowLeft01Icon,
 } from "@hugeicons/core-free-icons";
+import { api, Product, CartItem as ApiCartItem } from "../services/api";
+
 
 // Cart Item Type
 type CartItem = {
+  index: number;
   id: string;
   model: string;
   price: string;
   quantity: number;
   img: string;
+};
+
+type StoredItem = {
+  id: string;
+  quantity: number;
+  index: number;
 };
 
 export default function CartPage() {
@@ -24,14 +33,14 @@ export default function CartPage() {
   const [isClient, setIsClient] = useState(false);
   const [taxRate] = useState(0.1); // 10% tax
 
-  // Handle price parsing safely (e.g., "$79,990" -> 79990)
+  // Handle price parsing safely
   const parsePrice = (priceStr: string): number => {
     const cleaned = priceStr.replace(/[$,]/g, '');
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : num;
   };
 
-  // Calculate total price based on items
+  // Calculate total price
   const calculateTotal = (items: CartItem[]) => {
     const sum = items.reduce((acc, item) => {
       const priceNum = parsePrice(item.price);
@@ -40,22 +49,68 @@ export default function CartPage() {
     setTotal(sum);
   };
 
-  // Centralized Load function - wrapped in useCallback for performance
-  const loadCart = useCallback(() => {
+  // Load cart and fetch latest details from DB
+  const loadCart = useCallback(async () => {
     if (typeof window === 'undefined') return;
+    
+    console.log('🛒 Loading cart...');
     
     try {
       const savedCart = localStorage.getItem("cartItems");
+      console.log('📦 Saved cart:', savedCart);
+      
       if (savedCart) {
-        const parsed: CartItem[] = JSON.parse(savedCart);
-        setCartItems(parsed);
-        calculateTotal(parsed);
+        const parsed: any[] = JSON.parse(savedCart);
+        console.log('✅ Parsed cart items:', parsed);
+        
+        // Try to fetch products from DB to get fresh details
+        let allProducts: any[] = [];
+        try {
+          allProducts = await api.inventory.getAll();
+          console.log('🗄️ Products from DB:', allProducts.length);
+        } catch (dbError) {
+          console.warn('⚠️ Could not fetch from DB, using stored data:', dbError);
+        }
+        
+        const hydratedItems: CartItem[] = parsed.map((item, i) => {
+           // Try to find matching product in DB first
+           const product = allProducts.find((p) => p.id === item.id);
+           
+           if (product) {
+             console.log('✅ Found product in DB:', product.model);
+             return {
+               index: i,
+               id: product.id || "unknown", 
+               model: product.model,
+               price: product.price,
+               quantity: item.quantity,
+               img: product.imageUrl 
+             };
+           }
+           
+           // Fallback: use stored data if DB doesn't have it
+           console.log('📌 Using stored data for:', item.id);
+           return {
+             index: i,
+             id: item.id || `item-${i}`,
+             model: item.model || "Product",
+             price: item.price || "0",
+             quantity: item.quantity || 1,
+             img: item.img || "https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&q=80&w=800"
+           } as CartItem;
+        });
+
+        console.log('🎉 Final cart items:', hydratedItems);
+        setCartItems(hydratedItems);
+        calculateTotal(hydratedItems);
       } else {
+        console.log('📭 Cart is empty');
         setCartItems([]);
         setTotal(0);
       }
     } catch (error) {
-      console.error("Error loading cart:", error);
+      console.error("❌ Error loading cart:", error);
+      setCartItems([]);
     }
   }, []);
 
@@ -75,14 +130,24 @@ export default function CartPage() {
   // Helper to sync all storage keys and notify the Navbar
   const syncStorage = (updatedItems: CartItem[]) => {
     try {
-      localStorage.setItem("cartItems", JSON.stringify(updatedItems));
+      // Convert to lightweight storage format before saving
+      const storageItems: StoredItem[] = updatedItems.map(item => ({
+        id: item.id,
+        quantity: item.quantity,
+        index: item.index
+      }));
+
+      localStorage.setItem("cartItems", JSON.stringify(storageItems));
       const totalCount = updatedItems.reduce((sum, item) => sum + item.quantity, 0);
       localStorage.setItem("cartCount", totalCount.toString());
       
       // Dispatch event to update Navbar instantly
       window.dispatchEvent(new Event("cartUpdated"));
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error syncing storage:", error);
+      if (error.name === 'QuotaExceededError') {
+        alert("Storage limit reached! Unable to save changes. Please try clearing your cart.");
+      }
     }
   };
 
@@ -112,10 +177,13 @@ export default function CartPage() {
   const taxAmount = total * taxRate;
   const grandTotal = total + taxAmount;
 
+  console.log('🎨 Rendering cart page. Items:', cartItems.length, 'IsClient:', isClient);
+
   // Show loading state while checking client-side
   if (!isClient) {
+    console.log('⏳ Waiting for client mount...');
     return (
-      <div className="min-h-screen bg-[#101922] text-white py-24 px-8 flex items-center justify-center">
+      <div className="min-h-screen bg-[#111111] text-white py-24 px-8 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#258cf4] mx-auto mb-4"></div>
           <p>Loading cart...</p>
@@ -126,8 +194,9 @@ export default function CartPage() {
 
   // Empty cart state
   if (cartItems.length === 0) {
+    console.log('📭 Showing empty cart UI');
     return (
-      <div className="min-h-screen bg-[#101922] text-white py-24 px-8">
+      <div className="min-h-screen bg-[#111111] text-white py-24 px-8">
         <div className="max-w-4xl mx-auto text-center">
           <HugeiconsIcon 
             icon={ShoppingCart01Icon} 
@@ -149,17 +218,19 @@ export default function CartPage() {
     );
   }
 
+  console.log('✅ Rendering cart with items:', cartItems);
+
   return (
-    <div className="min-h-screen bg-[#101922] text-white py-24 px-8">
+    <div className="min-h-screen bg-[#111111] text-white py-24 px-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-12">
-          <Link href="/products">
+        <div className="flex items-center gap-4 mb-12 animate-fade-in">
+          <Link href="/">
             <button className="p-2 hover:bg-zinc-800 rounded-full transition">
               <HugeiconsIcon icon={ArrowLeft01Icon} size={24} />
             </button>
           </Link>
-          <h1 className="text-4xl font-bold">
+          <h1 className="text-4xl md:text-5xl font-bold">
             Your Cart ({cartItems.reduce((sum, item) => sum + item.quantity, 0)} items)
           </h1>
         </div>
@@ -167,10 +238,11 @@ export default function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Cart Items */}
           <div className="lg:col-span-2 space-y-6">
-            {cartItems.map((item) => (
+            {cartItems.map((item, index) => (
               <div 
                 key={item.id} 
-                className="bg-[#182634] rounded-xl p-6 flex gap-6 border border-zinc-800 hover:border-zinc-700 transition-colors"
+                className="bg-zinc-900/60 backdrop-blur-md rounded-sm p-6 flex gap-6 border border-white/5 hover:border-white/20 transition-all duration-500 animate-fade-in"
+                style={{ animationDelay: `${index * 0.1}s` }}
               >
                 <div className="w-32 h-32 rounded-lg overflow-hidden flex-shrink-0 relative">
                   <img

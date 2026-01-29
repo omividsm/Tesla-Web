@@ -10,30 +10,26 @@ import {
   Menu01Icon,
   Cancel01Icon,
 } from "@hugeicons/core-free-icons";
+import { useAuth } from "../context/authcontext";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
-  const [isMounted, setIsMounted] = useState(false); // Fixes hydration mismatches
+  const [isMounted, setIsMounted] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     setIsMounted(true);
     
-    // 1. Function to read data
     const updateCartCount = () => {
-      // Safety check for window existence
       if (typeof window !== "undefined") {
         const count = parseInt(localStorage.getItem("cartCount") || "0", 10);
         setCartCount(count);
       }
     };
 
-    updateCartCount(); // Initial load
-
-    // 2. Listener for changes in OTHER tabs
+    updateCartCount();
     window.addEventListener("storage", updateCartCount);
-
-    // 3. Listener for changes in THIS tab (Custom Event)
     window.addEventListener("cartUpdated", updateCartCount);
 
     return () => {
@@ -44,27 +40,36 @@ export default function Navbar() {
 
   const iconStyle = { size: 24, color: "white", strokeWidth: 1.5 };
 
-  // Prevent hydration errors by not rendering cart specific UI until mounted
-  // or accept that it starts at 0 and updates (which is what we do here)
+  // Determine user dashboard link based on role
+  const getUserDashboardLink = () => {
+    if (!user) return "/auth/signup";
+    return user.role === "sell" ? "/admin" : "/user";
+  };
 
   return (
-    <nav className="fixed top-0 left-0 w-full bg-zinc-900/80 backdrop-blur-md text-white border-b border-zinc-800 z-50">
-      <div className="flex items-center justify-between px-6 py-4 max-w-7xl mx-auto w-full">
-        {/* Left: Logo - Moved styling to the Link component */}
+    <nav className="fixed top-0 left-0 w-full bg-transparent text-white z-50 transition-all duration-300">
+      <div className="flex items-center justify-between px-8 py-4 max-w-[1800px] mx-auto w-full">
+        {/* Left: Logo */}
         <div className="flex items-center">
           <Link 
             href="/" 
-            className="text-[14px] font-bold tracking-[0.4em] uppercase cursor-pointer hover:text-zinc-300 transition"
+            className="text-[14px] font-bold tracking-[0.4em] uppercase cursor-pointer hover:text-white transition z-50 relative"
           >
             Tesla
           </Link>
         </div>
 
         {/* Middle: Desktop Menu */}
-        <ul className="hidden lg:flex items-center gap-10 font-medium text-sm">
-          {['Vehicles', 'Energy', 'Charging', 'Discover', 'Shop'].map((item) => (
-             <li key={item} className="cursor-pointer hover:text-zinc-300 transition">
-               {item}
+        <ul className="hidden lg:flex items-center gap-8 font-bold text-[12px] uppercase tracking-widest">
+          {[
+            { name: 'Vehicles', href: '/' },
+            { name: 'Energy', href: '/energy' },
+            { name: 'Charging', href: '/charging' },
+            { name: 'Discover', href: '/discover' },
+            { name: 'Shop', href: '/' }
+          ].map((item) => (
+             <li key={item.name} className="cursor-pointer hover:bg-black/5 rounded px-3 py-1 transition duration-300 backdrop-blur-sm">
+               <Link href={item.href}>{item.name}</Link>
              </li>
           ))}
         </ul>
@@ -76,17 +81,36 @@ export default function Navbar() {
           </button>
 
           {/* Cart with Badge */}
-          <Link href="/cart" className="relative hover:bg-zinc-800 p-2 rounded-full transition" aria-label="Cart">
-            <HugeiconsIcon icon={ShoppingBag01Icon} {...iconStyle} />
-            {/* Only show badge if mounted to prevent server/client mismatch */}
+          <div className="relative">
+            <Link href="/cart" className="hover:bg-zinc-800 p-2 rounded-full transition block" aria-label="Cart">
+              <HugeiconsIcon icon={ShoppingBag01Icon} {...iconStyle} />
+              {isMounted && cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[20px] h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-lg animate-pulse px-1">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+            {/* Clear Cart Button - shown when cart has items */}
             {isMounted && cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-lg animate-pulse px-1">
-                {cartCount}
-              </span>
+              <button
+                onClick={() => {
+                  if (confirm('Clear all items from cart?')) {
+                    localStorage.removeItem('cartItems');
+                    localStorage.removeItem('cartCount');
+                    window.dispatchEvent(new Event('cartUpdated'));
+                    setCartCount(0);
+                  }
+                }}
+                className="absolute -bottom-1 -right-1 w-4 h-4 bg-zinc-700 hover:bg-red-600 rounded-full text-[8px] flex items-center justify-center transition z-10"
+                title="Clear cart"
+              >
+                ×
+              </button>
             )}
-          </Link>
+          </div>
 
-          <Link href="/admin" className="hidden md:block">
+          {/* User Account - Dynamic based on auth status and role */}
+          <Link href={getUserDashboardLink()} className="hidden md:block">
             <button className="hover:bg-zinc-800 p-2 rounded-full transition" aria-label="Account">
               <HugeiconsIcon icon={UserCircle02Icon} {...iconStyle} />
             </button>
@@ -115,8 +139,8 @@ export default function Navbar() {
                 </li>
             ))}
             <li>
-                <Link href="/auth/signup" onClick={() => setIsOpen(false)} className="hover:text-zinc-300 transition">
-                    Account
+                <Link href={getUserDashboardLink()} onClick={() => setIsOpen(false)} className="hover:text-zinc-300 transition">
+                    {user ? (user.role === "sell" ? "Seller Dashboard" : "My Account") : "Sign Up"}
                 </Link>
             </li>
           </ul>

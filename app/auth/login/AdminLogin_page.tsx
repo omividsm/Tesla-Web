@@ -11,15 +11,10 @@ import {
   AppleIcon,
   ViewIcon,
   ViewOffSlashIcon,
-  FingerPrintIcon, // Corrected casing for the icon
-  User
+  FingerPrintIcon,
 } from "@hugeicons/core-free-icons";
-import { Cocobase } from "cocobase";
-import { AuthProvider, useAuth } from "@/app/context/authcontext";
-
-const db = new Cocobase({
-  apiKey: "y0R46pb9VkccQ-y1FJRWnS0PoxfCtunhhY9bpts1",
-});
+import { useAuth } from "@/app/context/authcontext";
+import { api } from "@/app/services/api";
 
 export default function AdminLogin_page() {
   const router = useRouter();
@@ -28,28 +23,54 @@ export default function AdminLogin_page() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const {login} = useAuth()
+  const { login, loginWithGoogle, loginWithApple } = useAuth();
+  
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setLoading(true); // Start loading
 
-    
- if (!email.trim() || !password) {
+    if (!email.trim() || !password) {
       setError("Please enter your credentials");
+      setLoading(false);
       return;
     }
 
-    try{
+    try {
       await login(email.trim(), password);
-     setTimeout(() => router.push("/admin"), 1000);
-    //  console.log("Signed in user:", signIn);
-    }catch(err){
+      
+      // Determine efficient redirect based on role
+      const currentUser = await api.auth.getCurrentUser();
+      const user = currentUser as any;
+      if (user?.data?.role === 'sell' || user?.role === 'sell') {
+        router.push("/admin");
+      } else {
+        router.push("/"); // Buyers go to shop
+      }
+    } catch (err) {
       setError("Invalid email or password.");
-      console.log("Error signing in:", err);
+      console.error("Error signing in:", err);
+      setLoading(false); // Stop loading only on error
     }
-   
-    setLoading(true);
-  }
+  };
+
+  const handleGoogleAuth = async () => {
+    setError("");
+    try {
+      await loginWithGoogle("sell"); // Default to sell role for admin login
+    } catch (err: any) {
+      setError(err?.message || "Google sign-in is being configured. Please use email login for now.");
+    }
+  };
+
+  const handleAppleAuth = async () => {
+    setError("");
+    try {
+      await loginWithApple("sell"); // Default to sell role for admin login
+    } catch (err: any) {
+      setError(err?.message || "Apple sign-in is being configured. Please use email login for now.");
+    }
+  };
 
   return (
 
@@ -158,8 +179,8 @@ export default function AdminLogin_page() {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <SocialButton icon={GoogleIcon} label="Google" color="#4285F4" />
-              <SocialButton icon={AppleIcon} label="Apple" />
+              <SocialButton onClick={handleGoogleAuth} icon={GoogleIcon} label="Google" color="#4285F4" />
+              <SocialButton onClick={handleAppleAuth} icon={AppleIcon} label="Apple" />
             </div>
           </form>
         </div>

@@ -4,9 +4,7 @@ import SignupPage from './SignupPage'
 
 function Page() {
   return (
-   <AuthProvider>
-    <SignupPage />   
-    </AuthProvider>
+    <SignupPage />
   )
 }
 

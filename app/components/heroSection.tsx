@@ -1,20 +1,34 @@
 export default function Hero() {
   return (
-    <div className="h-screen w-full bg-[url('https://lh3.googleusercontent.com/aida-public/AB6AXuCXpAdHrL_0AVXJZYC_g4EGNSu8PCD_jHg0SHLQ-dCEw_7fX-4wOFz_cSLkTHWVZ8QgP8mWZcddKwpQlPW_xnh0iW4GKjzXB44LHEFSyTY59XoL3tigVHrTUsN7G010OFv-FwHwU7JPL-kygv6LTCKYTFCLShqfutWMGpAMlGqHxpHraXzNrlWd94ZHmncFx8KG9wSdEkqKQt1ju_Z81Vhh4bl1UCfs9gTE3lK98MCvoOOknErAyl0jbmGCgj9kPCJzQolOlt9ujAY3')] bg-cover bg-center">
-      <div className="flex flex-col items-center justify-center h-full text-center">
-        <h1 className="text-white text-5xl md:text-7xl lg:text-[90px] font-bold tracking-tighter leading-none mb-4 uppercase drop-shadow-2xl">
-          CYBERTRUCK
-        </h1>
-        <h3 className="text-xl mb-4">
-          Better utility than a truck with more performance than a sport car.
-        </h3>
-        <span className="mb-8">Experience the future of durability</span>
-        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-          <button className="bg-blue-600 hover:bg-blue-700 text-white min-w-[200px] h-12 rounded px-8 font-bold tracking-wide transition-all transform hover:scale-105 shadow-lg shadow-blue-900 bg-blue-200 md:w-[20px]">
-            RESERVE NOW
+    <div className="relative h-screen w-full overflow-hidden">
+      {/* Background Image - Cinematic & Fixed */}
+      <div 
+        className="absolute inset-0 bg-[url('https://lh3.googleusercontent.com/aida-public/AB6AXuCXpAdHrL_0AVXJZYC_g4EGNSu8PCD_jHg0SHLQ-dCEw_7fX-4wOFz_cSLkTHWVZ8QgP8mWZcddKwpQlPW_xnh0iW4GKjzXB44LHEFSyTY59XoL3tigVHrTUsN7G010OFv-FwHwU7JPL-kygv6LTCKYTFCLShqfutWMGpAMlGqHxpHraXzNrlWd94ZHmncFx8KG9wSdEkqKQt1ju_Z81Vhh4bl1UCfs9gTE3lK98MCvoOOknErAyl0jbmGCgj9kPCJzQolOlt9ujAY3')] bg-cover bg-center"
+      >
+        {/* Dark Gradient Overlay for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 flex flex-col items-center justify-between h-full py-24 text-center">
+        
+        {/* Header Text - Floating Top */}
+        <div className="mt-20 animate-fade-in-up">
+          <h1 className="text-white text-6xl md:text-8xl font-bold tracking-widest uppercase drop-shadow-2xl">
+            Cybertruck
+          </h1>
+          <p className="text-zinc-300 text-lg md:text-xl mt-4 font-light tracking-[0.2em] uppercase">
+            Built for any planet
+          </p>
+        </div>
+
+        {/* Action Buttons - Bottom */}
+        <div className="flex flex-col md:flex-row gap-6 w-full max-w-xl px-6 mb-12">
+          <button className="flex-1 bg-[#1a1a1a]/80 backdrop-blur-md hover:bg-[#2a2a2a] text-white py-4 rounded-sm font-bold tracking-widest text-sm uppercase transition-all border-t border-zinc-700">
+            Order Now
           </button>
-          <button className="bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white border border-white/20 min-w-[200px] h-12 rounded px-8 font-bold tracking-wide transition-all">
-            LEARN MORE
+          <button className="flex-1 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white py-4 rounded-sm font-bold tracking-widest text-sm uppercase transition-all border border-white/10">
+            Demo Drive
           </button>
         </div>
       </div>

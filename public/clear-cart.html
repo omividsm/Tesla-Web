@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Clear Cart</title>
+  </head>
+  <body>
+    <h1>Cart Cleared!</h1>
+    <p>The cart has been reset. You can close this tab.</p>
+    <script>
+      // Clear all cart-related localStorage
+      localStorage.removeItem("cartItems");
+      localStorage.removeItem("cartCount");
+
+      // Dispatch event to update navbar
+      window.dispatchEvent(new Event("cartUpdated"));
+
+      console.log("Cart cleared successfully!");
+
+      // Redirect to home after 2 seconds
+      setTimeout(() => {
+        window.location.href = "/";
+      }, 2000);
+    </script>
+  </body>
+</html>

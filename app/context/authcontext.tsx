@@ -2,7 +2,7 @@
 
 import { createContext, useState, useContext, ReactNode, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import db from "../lib/coco";
+import { api } from "../services/api";
 
 // Define types
 interface User {
@@ -23,6 +23,8 @@ interface AuthContextType {
   register: (email: string, password: string, data: { firstName: string; lastName: string; role: string }) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => void;
+  loginWithGoogle: (role?: string) => Promise<void>;
+  loginWithApple: (role?: string) => Promise<void>;
 }
 
 interface AuthProviderProps {
@@ -41,35 +43,23 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     checkAuth();
   }, []);
 
-  const checkAuth = () => {
+  const checkAuth = async () => {
     try {
-      if (db.auth.isAuthenticated()) {
-        const authUser = db.auth.getUser();
-        if (authUser) {
-          setUser(authUser);
-        }
-      } else {
-        setUser(null);
-      }
+       const authUser = await api.auth.getCurrentUser();
+       setUser(authUser as any);
     } catch (error) {
-      console.error("Auth check error:", error);
-      setUser(null);
+       setUser(null);
     } finally {
-      setLoading(false);
+       setLoading(false);
     }
   };
 
   const login = async (email: string, password: string): Promise<void> => {
     setLoading(true);
     try {
-      await db.auth.login({ email, password });
-
-      if (db.auth.isAuthenticated()) {
-        const authUser = db.auth.getUser();
-        if (authUser) {
-          setUser(authUser);
-        }
-      }
+      await api.auth.signIn(email, password);
+      // Refresh user
+      await checkAuth();
     } catch (error) {
       console.error("Login error:", error);
       throw error;
@@ -81,41 +71,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const register = async (
     email: string,
     password: string,
-    data: { firstName: string; lastName: string; role: string }
+    data: any
   ): Promise<void> => {
     setLoading(true);
     try {
-      // 1. Register the user
-      await db.auth.register({
-        email: email.trim(),
-        password,
-        data: {
-          firstName: data.firstName.trim(),
-          lastName: data.lastName.trim(),
-          role: data.role,
-        },
-      } as any);
-
-      // 2. IMPORTANT: Log the user in after registration
-      await db.auth.login({ email: email.trim(), password });
-
-      // 3. Get authenticated user and set in context
-      if (db.auth.isAuthenticated()) {
-        const authUser = db.auth.getUser();
-        if (authUser) {
-          setUser(authUser);
-          console.log("Registered and logged in user:", authUser);
-        }
-      }
-
-      // 4. Redirect based on role
-      setTimeout(() => {
-        if (data.role === "sell") {
-          router.push("/admin");
-        } else {
-          router.push("/");
-        }
-      }, 1500);
+      await api.auth.signUp(email, password, data);
+      await api.auth.signIn(email, password);
+      await checkAuth();
     } catch (error) {
       console.error("Registration error:", error);
       throw error;
@@ -127,7 +89,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const logout = async (): Promise<void> => {
     setLoading(true);
     try {
-      await db.auth.logout();
+      await api.auth.signOut();
       setUser(null);
       router.push("/auth/login");
     } catch (error) {
@@ -138,8 +100,30 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   };
 
+  const loginWithGoogle = async (role: string = "buy"): Promise<void> => {
+    setLoading(true);
+    try {
+      throw new Error("Google OAuth is being configured. Please use email authentication for now.");
+    } catch (error) {
+      console.error("Google OAuth error:", error);
+      setLoading(false);
+      throw error;
+    }
+  };
+
+  const loginWithApple = async (role: string = "buy"): Promise<void> => {
+    setLoading(true);
+    try {
+      throw new Error("Apple OAuth is being configured. Please use email authentication for now.");
+    } catch (error) {
+      console.error("Apple OAuth error:", error);
+      setLoading(false);
+      throw error;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, setLoading, login, register, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, setUser, loading, setLoading, login, register, logout, checkAuth, loginWithGoogle, loginWithApple }}>
       {children}
     </AuthContext.Provider>
   );

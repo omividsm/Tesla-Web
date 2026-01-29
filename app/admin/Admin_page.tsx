@@ -22,22 +22,8 @@ import {
   Notification01Icon,
   Chart01Icon,
 } from "@hugeicons/core-free-icons";
-import db from "../lib/coco"
+import { api, Product as Vehicle } from "../services/api";
 
-// Updated Vehicle type to match database structure
-type Vehicle = {
-  $id?: string; // Database ID field
-  id: string; // Alias for $id
-  model: string;
-  price: string;
-  range: string;
-  power: string;
-  imagePreview?: string;
-  imageUrl?: string;
-  status: "In Stock" | "Sold" | "Backorder";
-  carCondition: string;
-  userId?: string;
-};
 
 export default function TeslaAdminDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -64,7 +50,7 @@ export default function TeslaAdminDashboard() {
     const checkAuthAndLoadData = async () => {
       try {
         // Get current user from database
-        const user = await db.auth.getCurrentUser();
+        const user = await api.auth.getCurrentUser();
         console.log("Current user:", user);
         // Check if user is logged in
         // if (!user) {
@@ -102,27 +88,17 @@ export default function TeslaAdminDashboard() {
   // Fetch user's products from database
   const fetchUserProducts = async () => {
     try {
-      const user = db.auth.user;
+      const user = await api.auth.getCurrentUser();
       if (!user) return;
       
-      const response = await db.listDocuments("products", {
-        filters: { userId: user.id },
-      });
+      const response = await api.inventory.getBySeller(user.id);
       
       // Map database documents to Vehicle type
-      const mappedVehicles: Vehicle[] = (response || []).map((doc: any) => ({
-        id: doc.$id,
-        $id: doc.$id,
-        model: doc.model || "",
-        price: doc.price || "",
-        range: doc.range || "",
-        power: doc.power || "",
-        carCondition: doc.carCondition || "",
-        imagePreview: doc.imageUrl || doc.imagePreview || null,
-        imageUrl: doc.imageUrl || "",
-        status: doc.status || "In Stock",
-        userId: doc.userId,
-      }));
+      const mappedVehicles: Vehicle[] = response.map((doc) => ({
+        ...doc,
+        // Ensure compatibility with local state if needed, though Product is already robust
+        imagePreview: doc.imageUrl,
+      })) as any;
       
       setVehicles(mappedVehicles);
     } catch (error) {
@@ -163,19 +139,16 @@ export default function TeslaAdminDashboard() {
     setIsLoading(true);
     
     try {
-      const user = db.auth.user;
-      if (!user) {
-        setErrorMessage("User not authenticated");
-        return;
-      }
+      const user = await api.auth.getCurrentUser();
+      if (!user) throw new Error("User not authenticated");
 
-      // Save to "cart" collection
-      const newProduct = await db.createDocument("cart", {
+      // Save to "cart" collection via API
+      const newProduct = await api.inventory.create({
         model: model.trim(),
         price: price.trim(),
         range: range.trim(),
         power: power.trim(),
-        carCondition: carCondition.trim(),
+        carCondition: carCondition.trim() as any,
         imageUrl: imagePreview,
         status: "In Stock",
         userId: user.id,
@@ -194,7 +167,7 @@ export default function TeslaAdminDashboard() {
         price,
         range,
         power,
-        carCondition,
+        carCondition: carCondition as any,
         imagePreview,
         imageUrl: imagePreview,
         status: "In Stock",
@@ -228,7 +201,7 @@ export default function TeslaAdminDashboard() {
     if (!confirm("Are you sure you want to delete this vehicle?")) return;
     
     try {
-      await db.deleteDocument("products", id);
+      await api.inventory.delete(id);
       setVehicles(prev => prev.filter(v => v.id !== id));
     } catch (error) {
       console.error("Error deleting vehicle:", error);
@@ -612,7 +585,7 @@ export default function TeslaAdminDashboard() {
                                 <HugeiconsIcon icon={Edit01Icon} size={18} />
                               </button>
                               <button
-                                onClick={() => handleDeleteVehicle(item.id)}
+                                onClick={() => item.id && handleDeleteVehicle(item.id)}
                                 className="text-slate-400 hover:text-red-500"
                               >
                                 <HugeiconsIcon icon={Delete01Icon} size={18} />

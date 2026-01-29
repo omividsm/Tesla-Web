@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   UserCircle02Icon,
@@ -17,7 +18,8 @@ import {
 import { useAuth } from "@/app/context/authcontext";
 
 export default function SignupPage() {
-  const { register, loading } = useAuth();
+  const router = useRouter(); // Init router
+  const { register, loading, loginWithGoogle, loginWithApple } = useAuth();
   const [intent, setIntent] = useState<"buy" | "sell">("buy");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -45,6 +47,16 @@ export default function SignupPage() {
     try {
       await register(email, password, { firstName, lastName, role: intent });
       setSuccess(true);
+      
+      // Redirect after short delay
+      setTimeout(() => {
+        if (intent === 'sell') {
+          router.push("/admin");
+        } else {
+          router.push("/");
+        }
+      }, 1500);
+      
     } catch (err: any) {
       if (err.message?.includes("email already exists") || err.message?.includes("already registered")) {
         setError("This email is already registered. Please use a different email or sign in.");
@@ -56,37 +68,22 @@ export default function SignupPage() {
     }
   };
 
-  const handleGoogleVerify = async () => {
+  const handleGoogleAuth = async () => {
     setError("");
-    const redirectUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URL;
-
-    if (!redirectUrl) {
-      setError("Google OAuth is not configured.");
-      return;
-    }
-
-    const handleGoogleVerify = async () => {
-    setError("");
-
-    const redirectUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URL;
-
-    if (!redirectUrl) {
-      setError("Google OAuth is not configured.");
-      return;
-    }
-
     try {
-        // const authUrl = await db.auth.getOAuthUrl("google", {
-        //   redirectUrl,
-        //   scopes: ["email", "profile"],
-        // });
-
-      //window.location.assign(authUrl);
-    } catch (err) {
-      console.error("Google OAuth error:", err);
-      setError("Failed to start Google sign-in.");
+      await loginWithGoogle(intent);
+    } catch (err: any) {
+      setError(err?.message || "Google sign-in is being configured. Please use email signup for now.");
     }
-  }
+  };
+
+  const handleAppleAuth = async () => {
+    setError("");
+    try {
+      await loginWithApple(intent);
+    } catch (err: any) {
+      setError(err?.message || "Apple sign-in is being configured. Please use email signup for now.");
+    }
   };
 
   return (
@@ -191,8 +188,8 @@ export default function SignupPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <SocialButton onClick={handleGoogleVerify} icon={GoogleIcon} label="Google" color="#4285F4" />
-                <SocialButton icon={AppleIcon} label="Apple" />
+                <SocialButton onClick={handleGoogleAuth} icon={GoogleIcon} label="Google" color="#4285F4" />
+                <SocialButton onClick={handleAppleAuth} icon={AppleIcon} label="Apple" />
               </div>
             </div>
           </form>

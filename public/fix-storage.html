@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fix Storage</title>
+    <style>
+        body {
+            background: #111;
+            color: #fff;
+            font-family: Arial;
+            padding: 40px;
+            text-align: center;
+        }
+        .status {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px auto;
+            max-width: 600px;
+        }
+        button {
+            background: #e82127;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background: #c01a1f;
+        }
+        .success { color: #4ade80; }
+        .error { color: #f87171; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Fix Storage Issues</h1>
+    
+    <div class="status" id="status">
+        <p>Click below to fix storage errors</p>
+    </div>
+
+    <button onclick="clearCache()">Clear Products Cache</button>
+    <button onclick="clearAll()">Clear Everything & Start Fresh</button>
+    <button onclick="window.location.href='/'">Go to Shop</button>
+
+    <script>
+        function clearCache() {
+            try {
+                localStorage.removeItem('products_cache');
+                localStorage.removeItem('products_cache_time');
+                
+                document.getElementById('status').innerHTML = '<p class="success">✅ Products cache cleared!</p><p>The shop will reload from database.</p>';
+            } catch (e) {
+                document.getElementById('status').innerHTML = '<p class="error">❌ Error: ' + e.message + '</p>';
+            }
+        }
+
+        function clearAll() {
+            try {
+                const cartItems = localStorage.getItem('cartItems');
+                const cartCount = localStorage.getItem('cartCount');
+                
+                localStorage.clear();
+                
+                // Restore cart if it exists
+                if (cartItems) {
+                    localStorage.setItem('cartItems', cartItems);
+                }
+                if (cartCount) {
+                    localStorage.setItem('cartCount', cartCount);
+                }
+                
+                window.dispatchEvent(new Event('cartUpdated'));
+                
+                document.getElementById('status').innerHTML = '<p class="success">✅ Storage fixed!</p><p>Cart preserved. Cache cleared.</p><p>Redirecting to shop...</p>';
+                
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2000);
+            } catch (e) {
+                document.getElementById('status').innerHTML = '<p class="error">❌ Error: ' + e.message + '</p>';
+            }
+        }
+
+        // Auto-diagnose on load
+        window.onload = function() {
+            const cache = localStorage.getItem('products_cache');
+            const cartItems = localStorage.getItem('cartItems');
+            
+            let size = 0;
+            for (let key in localStorage) {
+                if (localStorage.hasOwnProperty(key)) {
+                    size += localStorage[key].length + key.length;
+                }
+            }
+            
+            const sizeMB = (size / 1024 / 1024).toFixed(2);
+            
+            document.getElementById('status').innerHTML = `
+                <h3>Storage Diagnostics</h3>
+                <p>Total Size: ${sizeMB} MB / 5 MB</p>
+                <p>Products Cache: ${cache ? '✅ Exists' : '❌ Missing'}</p>
+                <p>Cart Items: ${cartItems ? '✅ ' + JSON.parse(cartItems).length + ' items' : '❌ Empty'}</p>
+                ${sizeMB > 4 ? '<p class="error">⚠️ Storage almost full!</p>' : ''}
+            `;
+        };
+    </script>
+</body>
+</html>
