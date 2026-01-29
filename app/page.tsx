@@ -1,21 +1,14 @@
-import Navbar from "./components/navbar";
+import Pages_navbar from "./components/page_Navbar";
 import HeroSection from "./components/heroSection";
-import Products from "./components/products";
-import Signup from "./auth/signup/page";
-import Login from "./auth/login/page";
-import Admin from "./admin/page";
-import Page from "./cart/page";
-
+import Products from "./products/products";
+import Footer from "./components/footer";
 export default function page() {
   return (
     <>
-      <Navbar />
+      <Pages_navbar />
       <HeroSection />
       <Products />
-      {/* <Page /> */}
-     {/* <Admin />  */}
-      {/* <Login /> */}
-      {/* <Signup /> */}
+      <Footer />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { AuthProvider } from "../context/authcontext";
-import ProtectedRoute from "../ProtectedRoute";
+import ProtectedRoute from "../ProtectedRoutes";
 import TeslaAdminDashboard from "./Admin_page";
 
 export default function AdminPage() {

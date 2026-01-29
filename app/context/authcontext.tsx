@@ -14,13 +14,27 @@ interface User {
   [key: string]: any;
 }
 
+interface RegistrationData {
+  firstName: string;
+  lastName: string;
+  role: string;
+  phoneNumber?: string;
+  country?: string;
+  countryCode?: string;
+  state?: string;
+  city?: string;
+  street?: string;
+  apartmentUnit?: string;
+  zipCode?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   setUser: (user: User | null) => void;
   loading: boolean;
   setLoading: (loading: boolean) => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, data: { firstName: string; lastName: string; role: string }) => Promise<void>;
+  register: (email: string, password: string, data: RegistrationData) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => void;
 }
@@ -81,11 +95,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const register = async (
     email: string,
     password: string,
-    data: { firstName: string; lastName: string; role: string }
+    data: RegistrationData
   ): Promise<void> => {
     setLoading(true);
     try {
-      // 1. Register the user
+      // 1. Register the user with all information
       await db.auth.register({
         email: email.trim(),
         password,
@@ -93,6 +107,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           firstName: data.firstName.trim(),
           lastName: data.lastName.trim(),
           role: data.role,
+          phoneNumber: data.phoneNumber?.trim(),
+          country: data.country?.trim(),
+          countryCode: data.countryCode?.trim(),
+          state: data.state?.trim(),
+          city: data.city?.trim(),
+          street: data.street?.trim(),
+          apartmentUnit: data.apartmentUnit?.trim(),
+          zipCode: data.zipCode?.trim(),
         },
       } as any);
 
@@ -112,6 +134,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setTimeout(() => {
         if (data.role === "sell") {
           router.push("/admin");
+        } else if (data.role === "buy") {
+          router.push("/user");
         } else {
           router.push("/");
         }

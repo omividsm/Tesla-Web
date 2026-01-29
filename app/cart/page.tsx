@@ -1,147 +1,107 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  ShoppingCart01Icon,
-  Delete01Icon,
   ArrowLeft01Icon,
+  Delete01Icon,
+  ShoppingBag01Icon,
+  ArrowRight01Icon,
+  PackageIcon,
 } from "@hugeicons/core-free-icons";
 
-// Cart Item Type
 type CartItem = {
-  id: string;
+  index: number;
   model: string;
   price: string;
   quantity: number;
   img: string;
+  productId: string;
 };
 
 export default function CartPage() {
+  const router = useRouter();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [isClient, setIsClient] = useState(false);
-  const [taxRate] = useState(0.1); // 10% tax
-
-  // Handle price parsing safely (e.g., "$79,990" -> 79990)
-  const parsePrice = (priceStr: string): number => {
-    const cleaned = priceStr.replace(/[$,]/g, '');
-    const num = parseFloat(cleaned);
-    return isNaN(num) ? 0 : num;
-  };
-
-  // Calculate total price based on items
-  const calculateTotal = (items: CartItem[]) => {
-    const sum = items.reduce((acc, item) => {
-      const priceNum = parsePrice(item.price);
-      return acc + priceNum * item.quantity;
-    }, 0);
-    setTotal(sum);
-  };
-
-  // Centralized Load function - wrapped in useCallback for performance
-  const loadCart = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    
-    try {
-      const savedCart = localStorage.getItem("cartItems");
-      if (savedCart) {
-        const parsed: CartItem[] = JSON.parse(savedCart);
-        setCartItems(parsed);
-        calculateTotal(parsed);
-      } else {
-        setCartItems([]);
-        setTotal(0);
-      }
-    } catch (error) {
-      console.error("Error loading cart:", error);
-    }
-  }, []);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setIsClient(true);
     loadCart();
+  }, []);
+
+  const loadCart = () => {
+    const saved = localStorage.getItem("cartItems");
+    if (saved) {
+      const parsed: CartItem[] = JSON.parse(saved);
+      setCartItems(parsed);
+    }
+    setLoading(false);
+  };
+
+  const updateQuantity = (index: number, delta: number) => {
+    const updated = [...cartItems];
+    const item = updated[index];
+    item.quantity = Math.max(1, item.quantity + delta);
     
-    window.addEventListener("cartUpdated", loadCart);
-    window.addEventListener("storage", loadCart); // Syncs if updated in another tab
+    setCartItems(updated);
+    localStorage.setItem("cartItems", JSON.stringify(updated));
+    
+    const totalCount = updated.reduce((sum, item) => sum + item.quantity, 0);
+    localStorage.setItem("cartCount", totalCount.toString());
+    window.dispatchEvent(new Event("cartUpdated"));
+  };
 
-    return () => {
-      window.removeEventListener("cartUpdated", loadCart);
-      window.removeEventListener("storage", loadCart);
-    };
-  }, [loadCart]);
+  const removeItem = (index: number) => {
+    const updated = cartItems.filter((_, i) => i !== index);
+    setCartItems(updated);
+    localStorage.setItem("cartItems", JSON.stringify(updated));
+    
+    const totalCount = updated.reduce((sum, item) => sum + item.quantity, 0);
+    localStorage.setItem("cartCount", totalCount.toString());
+    window.dispatchEvent(new Event("cartUpdated"));
+  };
 
-  // Helper to sync all storage keys and notify the Navbar
-  const syncStorage = (updatedItems: CartItem[]) => {
-    try {
-      localStorage.setItem("cartItems", JSON.stringify(updatedItems));
-      const totalCount = updatedItems.reduce((sum, item) => sum + item.quantity, 0);
-      localStorage.setItem("cartCount", totalCount.toString());
-      
-      // Dispatch event to update Navbar instantly
+  const clearCart = () => {
+    if (confirm("Are you sure you want to clear your cart?")) {
+      setCartItems([]);
+      localStorage.removeItem("cartItems");
+      localStorage.setItem("cartCount", "0");
       window.dispatchEvent(new Event("cartUpdated"));
-    } catch (error) {
-      console.error("Error syncing storage:", error);
     }
   };
 
-  // Update quantity
-  const updateQuantity = (id: string, delta: number) => {
-    const updated = cartItems
-      .map((item) =>
-        item.id === id 
-          ? { ...item, quantity: Math.max(0, item.quantity + delta) } 
-          : item
-      )
-      .filter((item) => item.quantity > 0);
+  const subtotal = cartItems.reduce((sum, item) => {
+    return sum + parseFloat(item.price.replace(/,/g, "")) * item.quantity;
+  }, 0);
 
-    setCartItems(updated);
-    syncStorage(updated);
-    calculateTotal(updated);
-  };
+  const tax = subtotal * 0.08;
+  const shipping = subtotal > 50000 ? 0 : 1500;
+  const total = subtotal + tax + shipping;
 
-  // Remove item
-  const removeItem = (id: string) => {
-    const updated = cartItems.filter((item) => item.id !== id);
-    setCartItems(updated);
-    syncStorage(updated);
-    calculateTotal(updated);
-  };
-
-  const taxAmount = total * taxRate;
-  const grandTotal = total + taxAmount;
-
-  // Show loading state while checking client-side
-  if (!isClient) {
+  if (loading) {
     return (
-      <div className="min-h-screen bg-[#101922] text-white py-24 px-8 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#258cf4] mx-auto mb-4"></div>
-          <p>Loading cart...</p>
-        </div>
+      <div className="min-h-screen bg-[#101922] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500"></div>
       </div>
     );
   }
 
-  // Empty cart state
   if (cartItems.length === 0) {
     return (
-      <div className="min-h-screen bg-[#101922] text-white py-24 px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          <HugeiconsIcon 
-            icon={ShoppingCart01Icon} 
-            size={80} 
-            color="#258cf4" 
-            className="mx-auto mb-8 opacity-50" 
-          />
-          <h1 className="text-4xl font-bold mb-4">Your Cart is Empty</h1>
-          <p className="text-zinc-400 text-lg mb-12">
-            Looks like you haven't added any vehicles yet.
+      <div className="min-h-screen bg-[#101922] flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <div className="w-32 h-32 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-8">
+            <HugeiconsIcon icon={ShoppingBag01Icon} size={64} className="text-zinc-600" />
+          </div>
+          <h1 className="text-white text-4xl font-bold mb-4">Your Cart is Empty</h1>
+          <p className="text-zinc-400 text-lg mb-8">
+            Looks like you haven't added any vehicles to your cart yet.
           </p>
-          <Link href="/">
-            <button className="bg-[#258cf4] px-8 py-4 rounded-lg font-bold text-lg hover:bg-blue-600 transition-all">
-              Explore Fleet
+          <Link href="/products">
+            <button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg font-bold text-lg transition-colors inline-flex items-center gap-2">
+              <HugeiconsIcon icon={PackageIcon} size={24} />
+              Browse Vehicles
             </button>
           </Link>
         </div>
@@ -150,118 +110,166 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#101922] text-white py-24 px-8">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-[#101922] py-24 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-12">
+        <div className="mb-8">
           <Link href="/products">
-            <button className="p-2 hover:bg-zinc-800 rounded-full transition">
-              <HugeiconsIcon icon={ArrowLeft01Icon} size={24} />
+            <button className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors mb-4">
+              <HugeiconsIcon icon={ArrowLeft01Icon} size={20} />
+              Continue Shopping
             </button>
           </Link>
-          <h1 className="text-4xl font-bold">
-            Your Cart ({cartItems.reduce((sum, item) => sum + item.quantity, 0)} items)
-          </h1>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-white text-4xl font-bold">Shopping Cart</h1>
+              <p className="text-zinc-400 mt-2">{cartItems.length} item{cartItems.length !== 1 ? 's' : ''} in your cart</p>
+            </div>
+            {cartItems.length > 0 && (
+              <button
+                onClick={clearCart}
+                className="text-red-500 hover:text-red-400 text-sm font-medium transition-colors"
+              >
+                Clear Cart
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Cart Items */}
-          <div className="lg:col-span-2 space-y-6">
-            {cartItems.map((item) => (
-              <div 
-                key={item.id} 
-                className="bg-[#182634] rounded-xl p-6 flex gap-6 border border-zinc-800 hover:border-zinc-700 transition-colors"
+          <div className="lg:col-span-2 space-y-4">
+            {cartItems.map((item, index) => (
+              <div
+                key={index}
+                className="bg-[#182634] rounded-xl border border-zinc-700 p-6 hover:border-zinc-600 transition-all"
               >
-                <div className="w-32 h-32 rounded-lg overflow-hidden flex-shrink-0 relative">
-                  <img
-                    src={item.img}
-                    alt={item.model}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&q=80&w=300";
-                    }}
-                  />
-                </div>
+                <div className="flex gap-6">
+                  {/* Image */}
+                  <div className="w-48 h-32 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-900">
+                    <img
+                      src={item.img}
+                      alt={item.model}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
 
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold mb-2">{item.model}</h3>
-                  <p className="text-2xl font-semibold text-[#258cf4] mb-4">
-                    ${item.price}
-                  </p>
+                  {/* Details */}
+                  <div className="flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-white text-2xl font-bold mb-2">{item.model}</h3>
+                      <p className="text-blue-400 text-2xl font-bold">${item.price}</p>
+                    </div>
 
-                  {/* Quantity Controls */}
-                  <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => updateQuantity(item.id, -1)}
-                      className="w-10 h-10 rounded-full bg-zinc-700 hover:bg-zinc-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                      disabled={item.quantity <= 1}
-                    >
-                      -
-                    </button>
-                    <span className="text-lg font-bold w-12 text-center">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => updateQuantity(item.id, 1)}
-                      className="w-10 h-10 rounded-full bg-[#258cf4] hover:bg-blue-600 transition-colors flex items-center justify-center"
-                    >
-                      +
-                    </button>
+                    <div className="flex items-center justify-between mt-4">
+                      {/* Quantity Controls */}
+                      <div className="flex items-center gap-4 bg-[#101922] rounded-lg p-2">
+                        <button
+                          onClick={() => updateQuantity(index, -1)}
+                          className="w-8 h-8 rounded-md bg-zinc-700 text-white hover:bg-zinc-600 transition-colors flex items-center justify-center font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="text-white font-bold text-lg min-w-[40px] text-center">
+                          {item.quantity}
+                        </span>
+                        <button
+                          onClick={() => updateQuantity(index, 1)}
+                          className="w-8 h-8 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors flex items-center justify-center font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Total & Remove */}
+                      <div className="flex items-center gap-6">
+                        <div className="text-right">
+                          <p className="text-zinc-500 text-sm">Total</p>
+                          <p className="text-white text-xl font-bold">
+                            ${(parseFloat(item.price.replace(/,/g, "")) * item.quantity).toLocaleString()}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => removeItem(index)}
+                          className="text-red-500 hover:text-red-400 transition-colors p-2"
+                          title="Remove item"
+                        >
+                          <HugeiconsIcon icon={Delete01Icon} size={24} />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                <button
-                  onClick={() => removeItem(item.id)}
-                  className="text-red-500 hover:text-red-400 transition p-2"
-                  title="Remove"
-                >
-                  <HugeiconsIcon icon={Delete01Icon} size={24} />
-                </button>
               </div>
             ))}
           </div>
 
-          {/* Summary */}
-          <div className="bg-[#182634] rounded-xl p-8 border border-zinc-800 h-fit sticky top-24">
-            <h2 className="text-2xl font-bold mb-6">Order Summary</h2>
-            <div className="space-y-4 mb-8">
-              <div className="flex justify-between">
-                <span className="text-zinc-400">Subtotal</span>
-                <span className="font-semibold">${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+          {/* Order Summary */}
+          <div className="lg:col-span-1">
+            <div className="bg-[#182634] rounded-xl border border-zinc-700 p-8 sticky top-24">
+              <h2 className="text-white text-2xl font-bold mb-6">Order Summary</h2>
+
+              <div className="space-y-4 mb-6">
+                <div className="flex justify-between text-zinc-400">
+                  <span>Subtotal</span>
+                  <span className="text-white font-semibold">${subtotal.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Tax (8%)</span>
+                  <span className="text-white font-semibold">
+                    ${tax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Shipping</span>
+                  <span className="text-white font-semibold">
+                    {shipping === 0 ? (
+                      <span className="text-green-500">FREE</span>
+                    ) : (
+                      `$${shipping.toLocaleString()}`
+                    )}
+                  </span>
+                </div>
+                {subtotal < 50000 && subtotal > 0 && (
+                  <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+                    <p className="text-blue-400 text-xs">
+                      Add ${(50000 - subtotal).toLocaleString()} more for FREE shipping
+                    </p>
+                  </div>
+                )}
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-400">Estimated Shipping</span>
-                <span className="font-semibold">$0.00</span>
+
+              <div className="border-t border-zinc-700 pt-6 mb-6">
+                <div className="flex justify-between text-white text-2xl font-bold">
+                  <span>Total</span>
+                  <span>
+                    ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-400">Tax (10%)</span>
-                <span className="font-semibold">
-                  ${taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="border-t border-zinc-700 pt-4 flex justify-between text-xl font-bold">
-                <span>Total</span>
-                <span>${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+
+              <Link href="/checkout">
+                <button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-lg font-bold text-lg transition-colors flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
+                  Proceed to Checkout
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={24} />
+                </button>
+              </Link>
+
+              <div className="mt-6 space-y-3">
+                <div className="flex items-center gap-2 text-zinc-400 text-sm">
+                  <span>🔒</span>
+                  <span>Secure checkout</span>
+                </div>
+                <div className="flex items-center gap-2 text-zinc-400 text-sm">
+                  <span>✓</span>
+                  <span>Free returns within 30 days</span>
+                </div>
+                <div className="flex items-center gap-2 text-zinc-400 text-sm">
+                  <span>⚡</span>
+                  <span>Fast delivery nationwide</span>
+                </div>
               </div>
             </div>
-
-            <button 
-              className="w-full bg-[#258cf4] py-4 rounded-lg font-bold text-lg hover:bg-blue-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={cartItems.length === 0}
-              onClick={() => alert("Checkout would proceed here")}
-            >
-              Proceed to Checkout
-            </button>
-
-            <Link href="/products">
-              <button className="w-full mt-4 border border-zinc-700 py-4 rounded-lg font-bold hover:bg-zinc-800 transition-all">
-                Continue Shopping
-              </button>
-            </Link>
-            
-            <p className="text-xs text-zinc-500 mt-6 text-center">
-              *Tax calculation is an estimate. Actual charges may vary.
-            </p>
           </div>
         </div>
       </div>
